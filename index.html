@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>10通貨の相関マップ</title>
+<meta name="description" content="円やドルなど10通貨の値動きが、基準を変えるとどう違って見えるかを、1999年から2026年までのデータで確かめるインタラクティブな図です。">
+<meta property="og:title" content="10通貨の相関マップ：通貨の関係は、何を基準に見るかで変わる">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://structure-and-representation.github.io/currency-correlation-map/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#ffffff;--ink:#101418;--sub:#56616e;--line:#c6ccd3;--blue:#257de0;--red:#ec4647;--mid:#efefef;
+}
+@supports (color:light-dark(#000,#fff)){
+  :root{
+    --bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eceef1);--sub:light-dark(#56616e,#9ca8b5);
+    --line:light-dark(#c6ccd3,#3a434d);--blue:light-dark(#257de0,#338ced);--red:light-dark(#ec4647,#eb6263);
+    --mid:light-dark(#efefef,#383838);
+  }
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:1240px;margin:0 auto;padding:14px clamp(16px,2.6vw,24px) 72px}
+h1{margin:0 0 4px;font-size:clamp(28px,3.1vw,40px);line-height:1.25;font-weight:800;letter-spacing:.01em}
+h1 span{display:inline-block}
+.aim{margin:32px 0 40px}
+.aim p{margin:0 0 24px}
+.aim p:last-child{margin-bottom:0}
+.lead{margin:0 0 32px;color:var(--sub)}
+.key{display:inline-block;width:26px;height:0;vertical-align:middle;margin:0 5px 3px 0;border-top:4px solid var(--blue)}
+.key.neg{border-top-style:dashed;border-top-color:var(--red)}
+button{font:inherit;font-size:14px;line-height:1.3;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.controls{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;margin-bottom:32px}
+.seg{display:flex;align-items:center}
+.seg .lab{color:var(--sub);font-size:14px;margin-right:10px}
+.seg label{position:relative;display:flex}
+.seg input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg label span{display:flex;align-items:center;min-height:44px;min-width:52px;justify-content:center;padding:4px 14px;font-size:14px;border:1px solid var(--line);border-left-width:0}
+.seg label:first-of-type span{border-left-width:1px;border-radius:6px 0 0 6px}
+.seg label:last-of-type span{border-radius:0 6px 6px 0}
+.seg input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+.seg input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+.presets .sd{display:none}
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:48px 32px}
+@media (min-width:900px){.main{grid-template-columns:minmax(0,1fr) var(--mx,440px)}}
+.netcol,.mxcol{min-width:0}
+svg{display:block;overflow:visible;font-family:inherit}
+.netcol svg,.mxcol svg{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:24px}
+.layoutnote{margin:0;font-size:13px;color:var(--sub);line-height:1.5;flex:1 1 180px}
+.scale{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:20px 0 0;font-size:13px;color:var(--sub)}
+.scale i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:4px}
+.readout{margin:28px 0 32px;min-height:26px;font-weight:500}
+.readout.idle{color:var(--sub);font-weight:400;font-size:14px}
+
+.edge{outline:none}
+.edge line{stroke-linecap:butt;fill:none}
+.edge .vis{stroke:var(--blue);pointer-events:none}
+.edge.neg .vis{stroke:var(--red);stroke-dasharray:8 5}
+.edge .case{stroke:var(--ink);opacity:0;pointer-events:none}
+.edge.on .case,.edge:focus-visible .case{opacity:1}
+.edge .gap{stroke:var(--bg);opacity:0;pointer-events:none}
+.edge.on .gap,.edge:focus-visible .gap{opacity:1}
+.edge .hit{stroke:transparent;stroke-width:16px;pointer-events:stroke;cursor:pointer}
+.node{cursor:pointer;outline:none}
+.node .hitc{fill:transparent}
+.node .dot{fill:var(--ink);stroke:var(--bg);stroke-width:2px}
+.node.base .dot{fill:var(--bg);stroke:var(--ink);stroke-width:2.5px}
+.node .ring{fill:none;stroke:var(--ink);stroke-width:2px;opacity:0}
+.node.sel .ring{opacity:1}
+.node:focus-visible .ring{opacity:1;stroke:var(--blue);stroke-dasharray:4 3}
+.node text{font-variant-numeric:tabular-nums;font-size:14px;font-weight:700;fill:var(--ink);stroke:var(--bg);stroke-width:5px;stroke-linejoin:round;paint-order:stroke}
+.node text .sm{font-size:13px;font-weight:500}
+
+.cell{cursor:pointer;outline:none}
+.cell rect{stroke:transparent;stroke-width:2px}
+.cell text{font-size:12px;fill:var(--ink);text-anchor:middle;dominant-baseline:central;font-variant-numeric:tabular-nums;pointer-events:none}
+.cell.hot text{fill:#101418}
+.cell.empty rect{fill:transparent;stroke:var(--line);stroke-width:1px;stroke-dasharray:2 3}
+.cell.dim{opacity:.3}
+.cell.sel rect{stroke:var(--ink)}
+.cell.on{opacity:1}
+.cell.on rect,.cell:focus-visible rect{stroke:var(--ink);stroke-width:3px;stroke-dasharray:none}
+.diag{font-size:13px;font-weight:700;fill:var(--ink);dominant-baseline:central}
+.diag.base{fill:var(--sub);font-weight:400}
+
+.time{background:var(--bg);padding:14px 0 4px;z-index:5}
+.time{border-top:1px solid var(--line)}
+.time.pin{position:sticky;bottom:0}
+.tally{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;margin:4px 0 6px;font-size:16px;line-height:1.5;font-variant-numeric:tabular-nums}
+.tally>*{white-space:nowrap}
+.tally strong{font-size:18px;font-weight:800}
+@media (min-width:1200px){.netcol{position:relative}.netdate,.tally{position:absolute;left:0;width:230px;pointer-events:none}.netdate{top:0}.tally{top:22px;margin:0}.tally strong{flex-basis:100%}}
+.netdate{margin:0;font-size:13px;font-weight:700;line-height:1.5}
+.date .n2,.range .n2,.netdate .n2,.tally .n2{display:inline-block;width:1.3em;text-align:right;font:inherit}
+#play{position:absolute;left:0;bottom:-8px;width:44px;height:44px;padding:0;display:grid;place-items:center;background:var(--bg)}
+#play path{fill:currentColor}
+.netdate{font-variant-numeric:tabular-nums}
+.netdate.off{visibility:hidden}
+.timehead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+.date{margin:0;font-size:clamp(19px,2.4vw,26px);font-weight:800;line-height:1.3;font-variant-numeric:tabular-nums}
+.range{margin:0;font-size:13px;color:var(--sub);line-height:1.5;font-variant-numeric:tabular-nums}
+.cap{margin:0 0 0 auto;font-size:13px;color:var(--sub)}
+.track{position:relative;padding-left:56px;margin:12px 0 8px}
+#tl{margin-left:-36px}
+#tl text{font-size:13px;fill:var(--sub)}
+.seek{-webkit-appearance:none;appearance:none;background:transparent;width:100%;height:28px;margin:0;padding:0;cursor:ew-resize;display:block}
+.seek::-webkit-slider-runnable-track{height:2px;background:var(--line);border-radius:1px}
+.seek::-moz-range-track{height:2px;background:var(--line);border-radius:1px}
+.seek::-moz-range-progress{background:transparent}
+.seek::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-9px;border:3px solid var(--bg);border-radius:50%;background:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+.seek::-moz-range-thumb{width:14px;height:14px;border:3px solid var(--bg);border-radius:50%;background:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+@media (max-width:899px){
+  .wrap{padding-top:8px}
+  .aim{font-size:15px;line-height:1.8;margin:24px 0 32px}
+  .lead{font-size:14px;line-height:1.6;margin-bottom:28px}
+  .controls{gap:12px;margin-bottom:16px}
+  .time{padding-top:8px}
+  .track{margin-top:6px}
+  .presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;width:100%}
+  .presets button{padding:4px 0;font-size:13px}
+  .presets span,.presets .sd{display:block}
+  .presets .fd{display:none}
+  .tally{font-size:14px;gap:0 10px;margin:2px 0 8px}
+  .tally strong{font-size:15px}
+  .tally .key{width:20px;margin-right:4px}
+  .readout{min-height:52px}
+  .date{width:100%}
+  .cap{display:none}
+  .timehead{gap:4px 8px}
+}
+.notes{margin-top:72px}
+@media (min-width:900px){#ask table{table-layout:fixed}}
+.notes h2{font-size:19px;margin:0 0 20px}
+.notes ul{margin:0 0 28px;padding-left:1.3em}
+.notes li{margin-bottom:10px}
+.notes p{margin:0 0 10px;font-size:14px;color:var(--sub)}
+.notes a{color:inherit;overflow-wrap:anywhere}
+#ask{margin-top:64px;padding-top:56px;border-top:1px solid var(--line)}
+#ask .from{margin:0;color:var(--sub);font-size:14px}
+#ask h2{margin:8px 0 28px;font-size:clamp(22px,3vw,30px);line-height:1.35;font-weight:800}
+#ask h2 span{display:inline-block}
+#ask p{margin:0 0 24px}
+#ask table{width:100%;border-collapse:collapse;margin:40px 0 44px;font-variant-numeric:tabular-nums}
+#ask th,#ask td{padding:12px 4px;text-align:right;border-bottom:1px solid var(--line)}
+#ask thead th{font-size:13px;font-weight:400;color:var(--sub);line-height:1.35;vertical-align:bottom}
+#ask th:first-child{text-align:left;padding-left:0}
+#ask tbody button{white-space:nowrap;padding:6px 9px}
+#ask td.big{font-weight:800;font-size:18px}
+#ask .next{font-weight:700;font-size:18px;line-height:1.7;margin:40px 0}
+#ask .src{margin-top:40px;font-size:13px;color:var(--sub)}
+#ask a{color:inherit}
+#status{padding:24px 0;font-weight:500}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1><span>10通貨の相関マップ：</span><span>通貨の関係は、</span><span>何を基準に見るかで</span><span>変わる</span></h1>
+<div class="aim">
+<p>ニュースで「円安」と聞くとき、多くはドルと比べた円の話です。けれども、比べる相手を変えると、同じ日の同じ値動きが違って見えます。</p>
+<p>この図では、円やドルなど10通貨の動きを、3つの基準から見比べられます。たとえば2008年12月は、10通貨の平均を基準にすると、強く一緒に動く組と、強く反対に動く組が5つずつあります。ところが基準を円に変えると、残る9通貨の36組すべてが、強く一緒に動いて見えます。この時期は、円の動きが10通貨の中でいちばん大きかったためです。</p>
+<p>「危機のときは、どの通貨も一斉に動く」といった思い込みも、基準と時期を変えながら、自分で確かめてみてください。</p>
+</div>
+<p class="lead">線は、2つの通貨の動きかたです。<span class="key" aria-hidden="true"></span>青は一緒に動く組、<span class="key neg" aria-hidden="true"></span>赤の破線は反対に動く組。細く薄いほど、つながりが弱い組です。</p>
+</header>
+<p id="status" role="status">データを読み込んでいます…</p>
+<div id="app" hidden>
+  <div class="controls">
+    <div class="seg" role="radiogroup" aria-labelledby="baselab">
+      <span class="lab" id="baselab">基準</span>
+      <label><input type="radio" name="base" value="MEAN" checked><span>全通貨の平均</span></label>
+      <label><input type="radio" name="base" value="USD"><span>ドル</span></label>
+      <label><input type="radio" name="base" value="JPY"><span>円</span></label>
+    </div>
+    <div class="presets" role="group" aria-label="時期を選ぶ">
+      <button type="button" data-date="2006-06-30" aria-pressed="false"><span>平常時</span> <span class="fd">2006年6月</span><span class="sd" aria-hidden="true">2006/6</span></button>
+      <button type="button" data-date="2007-08-31" data-pair="2-5" aria-pressed="false"><span>急変</span> <span class="fd">2007年8月</span><span class="sd" aria-hidden="true">2007/8</span></button>
+      <button type="button" data-date="2008-12-19" aria-pressed="false"><span>金融危機</span> <span class="fd">2008年12月</span><span class="sd" aria-hidden="true">2008/12</span></button>
+      <button type="button" data-date="2020-04-30" aria-pressed="false"><span>コロナ禍</span> <span class="fd">2020年4月</span><span class="sd" aria-hidden="true">2020/4</span></button>
+      <button type="button" data-date="last" aria-pressed="false">最新</button>
+    </div>
+  </div>
+
+  <div class="main" id="main">
+    <div class="netcol">
+      <p class="netdate" id="netdate" aria-hidden="true"></p>
+      <p class="tally"><strong id="total"></strong><span><i class="key" aria-hidden="true"></i><span id="npos"></span></span><span><i class="key neg" aria-hidden="true"></i><span id="nneg"></span></span></p>
+      <svg id="net" role="group" aria-label="通貨の相関ネットワーク"></svg>
+      <div class="tools">
+        <button type="button" id="relay">この時期の相関で並べ直す</button>
+        <button type="button" id="restore" hidden>2005〜06年の配置に戻す</button>
+        <button type="button" id="clear" hidden>選択を解除</button>
+        <p class="layoutnote" id="layoutnote"></p>
+      </div>
+    </div>
+    <div class="mxcol">
+      <svg id="mx" role="group" aria-label="相関の表。矢印キーでマス目を移動できます"></svg>
+      <p class="scale" id="scale"></p>
+    </div>
+  </div>
+  <p class="readout idle" id="readout" aria-live="polite"></p>
+
+  <section class="time" aria-label="期間">
+    <div class="timehead">
+      <div>
+        <p class="date" id="date"></p>
+        <p class="range" id="range"></p>
+      </div>
+      <p class="cap">下の図は強い線の本数（上の青は一緒に、下の赤は反対に動く組）</p>
+    </div>
+    <div class="track">
+      <svg id="tl" role="img" aria-label="全期間の強いつながりの本数"></svg>
+      <button type="button" id="play" aria-label="再生"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path id="playicon" d="M5 3l12 7-12 7z"/></svg></button>
+      <input type="range" class="seek" id="seek" step="1" aria-label="期間の最終日">
+    </div>
+  </section>
+</div>
+
+<section class="notes">
+  <h2>読み方と注意</h2>
+  <ul>
+    <li>「強いつながり」は、相関の絶対値が0.5以上の組の数（固定）</li>
+    <li>60営業日で計算するので変化は少し遅れて現れる</li>
+    <li>全通貨の平均を基準にすると、平均を引く分だけ相関は全体に負へ寄る</li>
+    <li>反対に動く強い線は危機に限らない。全通貨の平均を基準にすると、2000年や2021年は2008年より多い</li>
+    <li>点の近さは2005〜06年の相関をおおむね表し、軸の向きに意味はない</li>
+    <li>相関は因果でも予測でもない</li>
+  </ul>
+  <p>出典：ECB「<a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">Euro foreign exchange reference rates</a>」 1999年1月4日〜2026年12月28日、相関は本ページで算出</p>
+  <p>試作</p>
+</section>
+
+<section id="ask">
+  <p class="from">この図から生まれた問い</p>
+  <h2><span>豪ドルとNZドルは、</span><span>なぜ離れたのか？</span></h2>
+  <p>隣り合う国の2つの通貨は、よく似た動きをしてきました。1999年からの相関の平均は0.54で、45組の中で最も高い水準です。ところが2026年10月28日には0.03まで下がり、この28年でいちばん低くなりました。NZの中央銀行が、4対3の僅差で利上げを見送った日です。</p>
+  <p>金利の差が開いたからでしょうか。よく似ていた日と、離れた日を比べてみます。</p>
+  <table>
+    <thead><tr><th scope="col">日付を押すと<br>図で見られます</th><th scope="col">2通貨の<br>相関</th><th scope="col">金利の<br>差</th><th scope="col">全体の強い<br>つながり</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><button type="button" data-jump="2007-10-25">2007年10月25日</button></th><td class="big">0.85</td><td>1.75</td><td>13本</td></tr>
+      <tr><th scope="row"><button type="button" data-jump="2017-11-16">2017年11月16日</button></th><td class="big">0.06</td><td>0.25</td><td>0本</td></tr>
+      <tr><th scope="row"><button type="button" data-jump="2026-10-28">2026年10月28日</button></th><td class="big">0.03</td><td>1.85</td><td>0本</td></tr>
+    </tbody>
+  </table>
+  <p>金利の差では説明しきれません。2007年は差が大きくても一緒に動き、2017年は差が小さくても離れていました。</p>
+  <p>一方、離れた2つの日には、10通貨のどこにも強いつながりがありません。こうした日は、全7,106日のうち103日しかありません。</p>
+  <p class="next">離れたのは、豪ドルとNZドルだけだったのでしょうか。それとも、すべての通貨がばらばらに動く時期だったのでしょうか。だとしたら、通貨をふだん結びつけているものは何でしょうか。</p>
+  <p>答えはまだ出ていません。3つの日を比べただけなので、ほかの時期でも確かめる必要があります。</p>
+  <p class="src">相関は全通貨の平均を基準に、その日までの60営業日で計算。金利の差は、両国の中央銀行の政策金利の差（%ポイント）。豪・NZの順に、2007年は6.50%と8.25%、2017年は1.50%と1.75%、2026年は4.60%と2.75%。出典：<a href="https://www.rba.gov.au/statistics/cash-rate/">オーストラリア準備銀行</a>、NZ準備銀行（<a href="https://www.rbnz.govt.nz/news-and-events/news/2007/10/ocr-unchanged-at-8-25-percent">2007年</a>、<a href="https://www.rbnz.govt.nz/news-and-events/news/2017/11/official-cash-rate-unchanged-at-1-75-percent">2017年</a>、<a href="https://www.rbnz.govt.nz/news-and-events/news/2026/10/ocr-held-at-2-75-percent">2026年</a>）</p>
+</section>
+</div>
+
+<script>
+{
+'use strict';
+const CUR=['USD','EUR','JPY','GBP','CHF','AUD','CAD','NZD','NOK','SEK'];
+const NAME={USD:'ドル',EUR:'ユーロ',JPY:'円',GBP:'ポンド',CHF:'スイスフラン',AUD:'豪ドル',CAD:'カナダドル',NZD:'NZドル',NOK:'ノルウェー・クローネ',SEK:'スウェーデン・クローナ'};
+const ORDER=['EUR','CHF','SEK','NOK','GBP','JPY','USD','CAD','AUD','NZD'].map(c=>CUR.indexOf(c));
+const N=10,WIN=60,TH=0.5;
+const PAIRS=[];for(let i=0;i<N;i++)for(let j=i+1;j<N;j++)PAIRS.push([i,j]);
+const key=(a,b)=>a<b?a+'-'+b:b+'-'+a;
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+const el=(tag,attrs,parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;};
+const set=(e,attrs)=>{for(const k in attrs)e.setAttribute(k,attrs[k]);};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+
+let DATES=[],RET=[];
+const S={idx:0,base:'MEAN',sel:null,hover:null,focus:null,pin:null,playing:false,relaid:null};
+let basePos,pos,view=null,C,layoutAnim=0,playAnim=0,playTimer=0;
+
+/* ---------- data and maths ---------- */
+function parse(text){
+  const lines=text.trim().split(/\r?\n/);
+  const head=lines[0].split(',');
+  const col=CUR.map(c=>c==='EUR'?-1:head.indexOf(c));
+  if(head[0]!=='date'||col.some((x,i)=>x<0&&CUR[i]!=='EUR'))throw new Error('列の並びが想定と違います');
+  let prev=null;
+  for(let n=1;n<lines.length;n++){
+    const f=lines[n].split(',');
+    const v=col.map(k=>{if(k<0)return 0;const x=+f[k];if(!(x>0))throw new Error((n+1)+'行目の値が読めません');return -Math.log(x);});
+    if(prev){DATES.push(f[0]);RET.push(v.map((x,i)=>x-prev[i]));}
+    prev=v;
+  }
+  if(RET.length<WIN)throw new Error('データが足りません');
+}
+function adjusted(r,base){
+  const m=base==='MEAN'?r.reduce((a,b)=>a+b,0)/N:r[CUR.indexOf(base)];
+  return r.map(x=>x-m);
+}
+/* Pearson correlation over returns from..to (inclusive). null = undefined (the base currency) */
+function corrRange(from,to,base){
+  const n=to-from+1,b=CUR.indexOf(base),ys=[],mean=new Array(N).fill(0);
+  for(let t=from;t<=to;t++){const y=adjusted(RET[t],base);ys.push(y);for(let i=0;i<N;i++)mean[i]+=y[i]/n;}
+  const S2=Array.from({length:N},()=>new Array(N).fill(0));
+  for(const y of ys)for(let i=0;i<N;i++){const d=y[i]-mean[i];for(let j=i;j<N;j++)S2[i][j]+=d*(y[j]-mean[j]);}
+  const M=Array.from({length:N},()=>new Array(N).fill(null));
+  for(let i=0;i<N;i++)for(let j=i;j<N;j++){
+    if(i===b||j===b)continue;
+    M[i][j]=M[j][i]=S2[i][j]/Math.sqrt(S2[i][i]*S2[j][j]);
+  }
+  return M;
+}
+const corrAt=(i,base)=>corrRange(i-WIN+1,i,base);
+function countOf(M){
+  let p=0,n=0;
+  for(const [i,j] of PAIRS){const r=M[i][j];if(r===null)continue;if(r>=TH)p++;else if(r<=-TH)n++;}
+  return {pos:p,neg:n};
+}
+const seriesCache={};
+function series(base){
+  if(seriesCache[base])return seriesCache[base];
+  const T=RET.length,b=CUR.indexOf(base),Y=RET.map(r=>adjusted(r,base));
+  const sx=new Float64Array(N),sxy=new Float64Array(N*N),pos=new Uint8Array(T),neg=new Uint8Array(T);
+  const add=(y,s)=>{for(let i=0;i<N;i++){sx[i]+=s*y[i];for(let j=i;j<N;j++)sxy[i*N+j]+=s*y[i]*y[j];}};
+  for(let t=0;t<T;t++){
+    add(Y[t],1);
+    if(t>=WIN)add(Y[t-WIN],-1);
+    if(t<WIN-1)continue;
+    for(const [i,j] of PAIRS){
+      if(i===b||j===b)continue;
+      const r=(sxy[i*N+j]-sx[i]*sx[j]/WIN)/Math.sqrt((sxy[i*N+i]-sx[i]*sx[i]/WIN)*(sxy[j*N+j]-sx[j]*sx[j]/WIN));
+      if(r>=TH)pos[t]++;else if(r<=-TH)neg[t]++;
+    }
+  }
+  let mp=0,mn=0;for(let t=WIN-1;t<T;t++){mp=Math.max(mp,pos[t]);mn=Math.max(mn,neg[t]);}
+  return seriesCache[base]={pos,neg,maxPos:mp,maxNeg:mn};
+}
+function indexOfDate(d){
+  let lo=0,hi=DATES.length-1;
+  while(lo<hi){const m=(lo+hi+1)>>1;if(DATES[m]<=d)lo=m;else hi=m-1;}
+  return Math.max(lo,WIN-1);
+}
+
+/* ---------- spring layout (deterministic) ---------- */
+function simulate(start,M){
+  const L=M.map((row,i)=>row.map((r,j)=>i===j?0:Math.sqrt(Math.max(0,2*(1-r)))));
+  let P=start.map(p=>p.slice());
+  const path=[P];
+  for(let it=0;it<20000;it++){
+    let max=0;
+    const Q=P.map((p,i)=>{
+      let fx=0,fy=0;
+      for(let j=0;j<N;j++){
+        if(j===i)continue;
+        const dx=p[0]-P[j][0],dy=p[1]-P[j][1],d=Math.hypot(dx,dy)||1e-9;
+        fx+=(L[i][j]-d)*dx/d;fy+=(L[i][j]-d)*dy/d;
+      }
+      fx*=0.5/N;fy*=0.5/N;max=Math.max(max,Math.abs(fx),Math.abs(fy));
+      return [p[0]+fx,p[1]+fy];
+    });
+    P=Q;path.push(P);
+    if(max<1e-7)break;
+  }
+  return path;
+}
+function initialLayout(){
+  let from=DATES.findIndex(d=>d>='2005-01-01'),to=from;
+  while(to+1<DATES.length&&DATES[to+1]<='2006-12-31')to++;
+  const circle=CUR.map((c,i)=>[Math.cos(i/N*2*Math.PI),Math.sin(i/N*2*Math.PI)]);
+  const P=simulate(circle,corrRange(from,to,'MEAN')).pop();
+  /* put the long axis horizontal; direction has no meaning */
+  const mx=P.reduce((a,p)=>a+p[0],0)/N,my=P.reduce((a,p)=>a+p[1],0)/N;
+  let xx=0,yy=0,xy=0;for(const p of P){xx+=(p[0]-mx)**2;yy+=(p[1]-my)**2;xy+=(p[0]-mx)*(p[1]-my);}
+  const a=-0.5*Math.atan2(2*xy,xx-yy),c=Math.cos(a),s=Math.sin(a);
+  return P.map(p=>[(p[0]-mx)*c-(p[1]-my)*s,(p[0]-mx)*s+(p[1]-my)*c]);
+}
+
+/* ---------- formatting ---------- */
+const jd=d=>{const [y,m,day]=d.split('-').map(Number);return y+'年'+m+'月'+day+'日';};
+const jd2=d=>{const [y,m,day]=d.split('-');return y+'年'+m+'月'+day+'日';};
+const num=r=>{const s=Math.abs(r).toFixed(2);return s==='0.00'?s:(r<0?'−':'+')+s;};
+const word=r=>r>=TH?'一緒に動く':r<=-TH?'反対に動く':'連動は弱い';
+function pairText(i,j){
+  const r=C[i][j],head=NAME[CUR[i]]+'と'+NAME[CUR[j]];
+  if(r===null)return head+'：'+NAME[S.base]+'は基準のため、相関はありません';
+  return head+'：'+num(r)+'（'+word(r)+'）';
+}
+
+/* ---------- network ---------- */
+const net=$('net');
+const edges={},nodes=[];
+let W=0,H=0,labelSide=[];
+function buildNet(){
+  const ground=el('rect',{x:0,y:0,width:'100%',height:'100%',fill:'transparent'},net);
+  ground.addEventListener('click',clearAll);
+  const ge=el('g',{},net),gn=el('g',{},net);
+  for(const [i,j] of PAIRS){
+    const g=el('g',{class:'edge',role:'button','data-pair':key(i,j)},ge);
+    edges[key(i,j)]={g,i,j,case_:el('line',{class:'case'},g),gap:el('line',{class:'gap'},g),vis:el('line',{class:'vis'},g),hit:el('line',{class:'hit'},g)};
+    wirePair(g,i,j);
+  }
+  CUR.forEach((c,i)=>{
+    const g=el('g',{class:'node',role:'button',tabindex:0,'data-cur':c},gn);
+    const o={g,hit:el('circle',{class:'hitc',r:22},g),ring:el('circle',{class:'ring',r:20},g),dot:el('circle',{class:'dot',r:14},g),text:el('text',{},g)};
+    o.lines=[el('tspan',{},o.text),el('tspan',{},o.text),el('tspan',{class:'sm'},o.text)];
+    nodes.push(o);
+    g.addEventListener('click',()=>toggleSel(i));
+    g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleSel(i);}});
+  });
+}
+function wirePair(node,i,j){
+  const k=key(i,j);
+  node.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){S.hover=k;S.pin=null;paint();}});
+  node.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&S.hover===k){S.hover=null;paint();}});
+  node.addEventListener('focus',()=>{S.focus=k;paint();});
+  node.addEventListener('blur',()=>{if(S.focus===k){S.focus=null;paint();}});
+  node.addEventListener('click',()=>{S.pin=k;S.autoPin=false;paint();});
+}
+const narrow=()=>innerWidth<900;
+function viewFor(P){
+  const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const mx=W<500?44:110,my=W<500?44:36;
+  return {cx:(x0+x1)/2,cy:(y0+y1)/2,s:Math.min((W-2*mx)/(x1-x0),(H-2*my)/(y1-y0))};
+}
+/* keep the 2005-06 scale unless the new arrangement would not fit */
+function targetView(P){
+  const v=viewFor(P);
+  if(P!==basePos)v.s=Math.min(v.s,viewFor(basePos).s);
+  return v;
+}
+/* data positions to pixels; circles closer than 32px are eased apart so that both stay visible */
+function screenPts(){
+  const P=pos.map(p=>[W/2+(p[0]-view.cx)*view.s,H/2+(p[1]-view.cy)*view.s]);
+  for(let pass=0;pass<4;pass++)for(const [i,j] of PAIRS){
+    const dx=P[j][0]-P[i][0],dy=P[j][1]-P[i][1],d=Math.hypot(dx,dy);
+    if(d>=32)continue;
+    const ux=d?dx/d:1,uy=d?dy/d:0,m=(32-d)/2;
+    P[i][0]-=ux*m;P[i][1]-=uy*m;P[j][0]+=ux*m;P[j][1]+=uy*m;
+  }
+  return P;
+}
+function geometry(){
+  const pts=screenPts();
+  for(const k in edges){
+    const e=edges[k],a=pts[e.i],b=pts[e.j];
+    for(const l of [e.case_,e.gap,e.vis,e.hit])set(l,{x1:a[0].toFixed(1),y1:a[1].toFixed(1),x2:b[0].toFixed(1),y2:b[1].toFixed(1)});
+  }
+  nodes.forEach((o,i)=>{o.g.setAttribute('transform','translate('+pts[i][0].toFixed(1)+','+pts[i][1].toFixed(1)+')');});
+}
+const measure=document.createElement('canvas').getContext('2d');
+function nameLines(c){
+  if(W<600&&c==='NOK')return ['ノルウェー・','クローネ'];
+  if(W<600&&c==='SEK')return ['スウェーデン・','クローナ'];
+  return [NAME[c],''];
+}
+function subLine(i){
+  if(CUR[i]===S.base)return '基準';
+  if(S.sel!==null&&S.sel!==i&&C[S.sel][i]!==null)return num(C[S.sel][i]);
+  return '';
+}
+function labelBoxes(){
+  measure.font='700 14px '+getComputedStyle(document.body).fontFamily;
+  const pts=screenPts();
+  const gc=[pts.reduce((a,p)=>a+p[0],0)/N,pts.reduce((a,p)=>a+p[1],0)/N];
+  const placed=[],side=[];
+  /* crowded nodes choose first */
+  const near=i=>pts.reduce((a,p,j)=>j===i?a:a+1/(1+Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1])),0);
+  const order=CUR.map((c,i)=>i).sort((a,b)=>near(b)-near(a));
+  for(const i of order){
+    const [x,y]=pts[i],names=nameLines(CUR[i]).filter(Boolean);
+    const hasSub=CUR[i]===S.base||S.sel!==null;
+    const w=Math.max(...names.map(t=>measure.measureText(t).width),hasSub?40:0),h=(names.length+(hasSub?1:0))*17;
+    const cand={
+      r:[x+19,y-h/2],l:[x-19-w,y-h/2],b:[x-w/2,y+18],t:[x-w/2,y-18-h],
+      br:[x+11,y+12],bl:[x-11-w,y+12],tr:[x+11,y-12-h],tl:[x-11-w,y-12-h]
+    };
+    const ox=x-gc[0],oy=y-gc[1],ol=Math.hypot(ox,oy)||1;
+    let best=null,bestScore=Infinity;
+    for(const s in cand){
+      const [bx,by]=cand[s];
+      const box=[bx,by,bx+w,by+h];
+      const area=q=>Math.max(0,Math.min(box[2],q[2])-Math.max(box[0],q[0]))*Math.max(0,Math.min(box[3],q[3])-Math.max(box[1],q[1]));
+      let score=0;
+      pts.forEach((p,j)=>{if(j!==i)score+=area([p[0]-16,p[1]-16,p[0]+16,p[1]+16])*4;});
+      for(const q of placed)score+=area(q)*5;
+      score+=(Math.max(0,-box[0])+Math.max(0,box[2]-W))*h*8+(Math.max(0,-box[1])+Math.max(0,box[3]-H))*w*8;
+      const dx=bx+w/2-x,dy=by+h/2-y,dl=Math.hypot(dx,dy)||1;
+      score+=(1-(dx*ox+dy*oy)/(dl*ol))*14+(s.length===2?6:0)+(s==='t'?2:0);
+      if(score<bestScore){bestScore=score;best={s,box};}
+    }
+    placed.push(best.box);side[i]=best.s;
+  }
+  labelSide=side;
+}
+function drawLabels(){
+  nodes.forEach((o,i)=>{
+    const c=CUR[i],s=labelSide[i],names=nameLines(c),sub=subLine(i);
+    const rows=[names[0],names[1],sub],n=rows.filter(Boolean).length;
+    const anchor=s==='r'||s==='br'||s==='tr'?'start':s==='b'||s==='t'?'middle':'end';
+    const x=s==='r'?19:s==='l'?-19:s==='br'||s==='tr'?11:s==='bl'||s==='tl'?-11:0;
+    let y=s==='b'?31:s==='br'||s==='bl'?25:s==='t'?-22-(n-1)*17:s==='tr'||s==='tl'?-16-(n-1)*17:5-(n-1)*8.5;
+    o.text.setAttribute('text-anchor',anchor);
+    rows.forEach((t,k)=>{
+      o.lines[k].textContent=t;
+      if(t){set(o.lines[k],{x,y});y+=17;}
+    });
+  });
+}
+
+/* ---------- matrix ---------- */
+const mx=$('mx'),cells={},diags=[];
+let cellSize=44,roving=null;
+function buildMx(){
+  const ground=el('rect',{x:0,y:0,width:'100%',height:'100%',fill:'transparent'},mx);
+  ground.addEventListener('click',clearAll);
+  for(let row=0;row<N;row++){
+    for(let col=0;col<row;col++){
+      const i=ORDER[row],j=ORDER[col],k=key(i,j);
+      const g=el('g',{class:'cell',role:'button',tabindex:-1,'data-pair':k},mx);
+      cells[k]={g,row,col,i:Math.min(i,j),j:Math.max(i,j),a:i,b:j,rect:el('rect',{rx:2},g),text:el('text',{},g)};
+      wirePair(g,i,j);
+      g.addEventListener('keydown',e=>{
+        const step={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
+        if(!step){if(e.key==='Enter'||e.key===' '){e.preventDefault();S.pin=k;paint();}return;}
+        e.preventDefault();
+        const r=row+step[0],c=col+step[1];
+        if(r<1||r>=N||c<0||c>=r)return;
+        focusCell(cells[key(ORDER[r],ORDER[c])]);
+      });
+    }
+    diags.push(el('text',{class:'diag'},mx));
+  }
+  roving=cells[key(ORDER[1],ORDER[0])];roving.g.setAttribute('tabindex',0);
+}
+function focusCell(c){roving.g.setAttribute('tabindex',-1);roving=c;c.g.setAttribute('tabindex',0);c.g.focus();}
+function sizeMx(){
+  const s=cellSize;
+  for(const k in cells){
+    const c=cells[k];
+    set(c.rect,{x:c.col*s+1,y:c.row*s+1,width:s-2,height:s-2});
+    set(c.text,{x:c.col*s+s/2,y:c.row*s+s/2});
+  }
+  diags.forEach((t,n)=>set(t,{x:n*s+4,y:n*s+s/2}));
+  const w=narrow()?mx.parentNode.clientWidth:s*N+24;
+  set(mx,{width:w,height:s*N,viewBox:'0 0 '+w+' '+s*N});
+}
+
+/* ---------- time line ---------- */
+const tl=$('tl'),seek=$('seek');
+let T={};
+function buildTl(){
+  T.pos=el('path',{fill:'var(--blue)'},tl);T.neg=el('path',{fill:'var(--red)'},tl);
+  T.zero=el('line',{stroke:'var(--line)','stroke-width':1},tl);
+  T.ticks=el('g',{},tl);
+  T.cur=el('line',{stroke:'var(--ink)','stroke-width':1.5},tl);
+}
+const tx=i=>36+10+(i-(WIN-1))/(RET.length-WIN)*(T.w-20);
+function drawTl(){
+  const w=seek.clientWidth,plot=narrow()?36:66,h=plot+22,s=series(S.base);
+  T.w=w;T.h=plot+4;
+  set(tl,{width:w+36,height:h,viewBox:'0 0 '+(w+36)+' '+h});
+  const unit=plot/Math.max(1,s.maxPos+s.maxNeg),z=4+s.maxPos*unit;
+  const cols=Math.max(1,Math.floor(w-20)),n=RET.length-WIN+1;
+  let up='M'+tx(WIN-1)+' '+z,down=up;
+  for(let c=0;c<cols;c++){
+    const a=Math.floor(c*n/cols),b=Math.max(a+1,Math.floor((c+1)*n/cols));
+    let p=0,q=0;for(let t=a;t<b;t++){p+=s.pos[WIN-1+t];q+=s.neg[WIN-1+t];}
+    const x0=(46+c*(w-20)/cols).toFixed(2),x1=(46+(c+1)*(w-20)/cols).toFixed(2);
+    const yp=(z-p/(b-a)*unit).toFixed(2),yn=(z+q/(b-a)*unit).toFixed(2);
+    up+='L'+x0+' '+yp+'L'+x1+' '+yp;down+='L'+x0+' '+yn+'L'+x1+' '+yn;
+  }
+  const end='L'+tx(RET.length-1)+' '+z+'Z';
+  T.pos.setAttribute('d',up+end);T.neg.setAttribute('d',down+end);
+  set(T.zero,{x1:36,x2:36+w-10,y1:z,y2:z});
+  T.ticks.textContent='';
+  const nice=m=>[30,20,10,5].find(v=>v<=m);
+  const label=(x,y,t,a)=>{el('text',{x,y,'text-anchor':a},T.ticks).textContent=t;};
+  const used=[z];
+  label(30,z+4.5,'0','end');
+  for(const [m,dir] of [[s.maxPos,-1],[s.maxNeg,1]]){
+    const v=nice(m);if(!v)continue;
+    const y=z+dir*v*unit;
+    if(used.every(u=>Math.abs(u-y)>=13)){
+      used.push(y);label(30,y+4.5,v+'本','end');
+      el('line',{x1:32,x2:36,y1:y,y2:y,stroke:'var(--sub)'},T.ticks);
+    }
+  }
+  const years=w<600?[2000,2010,2020]:[2000,2005,2010,2015,2020,2025];
+  for(const y of years){
+    const x=tx(indexOfDate(y+'-01-01')+1);
+    el('line',{x1:x,x2:x,y1:plot+5,y2:plot+9,stroke:'var(--sub)'},T.ticks);
+    label(x,h-1,y+'年','middle');
+  }
+  moveCursor();
+}
+function moveCursor(){if(!T.w)return;const x=tx(S.idx);set(T.cur,{x1:x,x2:x,y1:0,y2:T.h+4});}
+
+/* ---------- painting ---------- */
+function activePair(){return S.hover||S.focus||S.pin;}
+function paint(){
+  const act=activePair(),isNarrow=W<500;
+  for(const k in edges){
+    const e=edges[k],r=C[e.i][e.j];
+    const show=r!==null&&(k===act||S.sel===null||e.i===S.sel||e.j===S.sel);
+    e.g.style.display=show?'':'none';
+    if(!show){e.g.removeAttribute('tabindex');continue;}
+    /* width and opacity both follow the strength without a step, so no line pops in or out */
+    const q=Math.abs(r),width=Math.max(.6,q*q*(isNarrow?8:9.5));
+    e.vis.style.opacity=k===act||S.sel!==null?1:Math.min(1,.12+q*q*3.2).toFixed(3);
+    e.g.setAttribute('class','edge'+(r<0?' neg':'')+(k===act?' on':''));
+    e.g.setAttribute('tabindex',0);
+    e.g.setAttribute('aria-label',pairText(e.i,e.j));
+    e.vis.style.strokeWidth=width.toFixed(2)+'px';
+    e.case_.style.strokeWidth=(width+8).toFixed(2)+'px';
+    e.gap.style.strokeWidth=(width+4).toFixed(2)+'px';
+  }
+  nodes.forEach((o,i)=>{
+    const isBase=CUR[i]===S.base;
+    o.g.setAttribute('class','node'+(isBase?' base':'')+(S.sel===i?' sel':''));
+    o.g.setAttribute('aria-pressed',S.sel===i);
+    o.g.setAttribute('aria-label',NAME[CUR[i]]+(isBase?'（基準）':''));
+  });
+  drawLabels();
+  for(const k in cells){
+    const c=cells[k],r=C[c.i][c.j],mine=S.sel!==null&&(c.i===S.sel||c.j===S.sel);
+    const cls='cell'+(r===null?' empty':Math.abs(r)>0.7?' hot':'')+(S.sel===null?'':mine?' sel':' dim')+(k===act?' on':'');
+    c.g.setAttribute('class',cls);
+    c.rect.style.fill=r===null?'':'color-mix(in srgb, var('+(r<0?'--red':'--blue')+') '+(Math.abs(r)*100).toFixed(1)+'%, var(--mid))';
+    c.text.textContent=r===null||cellSize<40?'':num(r).replace('+','');
+    c.g.setAttribute('aria-label',pairText(c.a,c.b));
+  }
+  diags.forEach((t,n)=>{
+    const c=CUR[ORDER[n]];
+    t.textContent=NAME[c]+(c===S.base?'（基準）':'');
+    t.setAttribute('class','diag'+(c===S.base?' base':''));
+  });
+  const ro=$('readout');
+  let text,idle=false;
+  if(act){const [i,j]=act.split('-').map(Number);text=pairText(i,j);}
+  else if(S.sel!==null){
+    text=CUR[S.sel]===S.base?NAME[S.base]+'は基準のため、相関の線はありません':NAME[CUR[S.sel]]+'を選択中：この通貨の線だけを表示しています';
+  }else{idle=true;text='線やマス目に触れると相関の値が出ます。通貨の点を押すと、その通貨の線だけが残ります。';}
+  if(ro.textContent!==text)ro.textContent=text;
+  ro.classList.toggle('idle',idle);
+  $('clear').hidden=S.sel===null&&!S.pin;
+}
+/* one- and two-digit numbers take the same width, so nothing beside them moves while the date runs */
+function fixed(node,text){
+  node.replaceChildren(...text.split(/(\d+)/).map(t=>{
+    if(!/^\d{1,2}$/.test(t)||t==='60')return t;
+    const s=document.createElement('span');s.className='n2';s.textContent=t;return s;
+  }));
+}
+function update(){
+  C=corrAt(S.idx,S.base);
+  const n=countOf(C),end=DATES[S.idx],start=DATES[S.idx-WIN+1];
+  fixed($('date'),jd2(end)+'までの60営業日');
+  fixed($('netdate'),jd2(end)+'までの60営業日');
+  fixed($('range'),jd2(start)+'〜'+jd2(end));
+  fixed($('total'),'強いつながり '+(n.pos+n.neg)+'本');
+  fixed($('npos'),'一緒に'+n.pos);
+  fixed($('nneg'),'反対に'+n.neg);
+  seek.value=S.idx;
+  seek.setAttribute('aria-valuetext',jd(end)+'まで');
+  document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed',presetIndex(b)===S.idx));
+  moveCursor();
+  paint();
+}
+const presetIndex=b=>b.dataset.date==='last'?RET.length-1:indexOfDate(b.dataset.date);
+
+/* ---------- actions ---------- */
+function relabel(){labelBoxes();drawLabels();}
+function toggleSel(i){S.sel=S.sel===i?null:i;S.pin=null;relabel();paint();}
+function clearAll(){
+  const had=S.sel!==null;
+  S.sel=null;S.pin=null;S.hover=null;
+  if(had)relabel();
+  paint();
+}
+function layoutNote(){
+  $('layoutnote').textContent=S.relaid===null
+    ?'点の配置：2005〜06年の相関をもとに固定'
+    :'点の配置：'+jd(DATES[S.relaid])+'までの60営業日の相関'+(S.baseAtRelay==='MEAN'?'':'（全通貨の平均を基準に計算）')+'で並べ直し';
+  $('restore').hidden=S.relaid===null;
+}
+function moveTo(path,target){
+  cancelAnimationFrame(layoutAnim);layoutAnim=0;
+  const from={...view},to=targetView(target),end=path[path.length-1];
+  const done=()=>{pos=end.map(p=>p.slice());view=to;geometry();relabel();layoutAnim=0;};
+  if(reduced.matches){done();return;}
+  /* replay the simulation path at a steady pace (by distance travelled) */
+  const len=[0];
+  for(let k=1;k<path.length;k++)len.push(len[k-1]+path[k].reduce((a,p,i)=>a+Math.hypot(p[0]-path[k-1][i][0],p[1]-path[k-1][i][1]),0));
+  const total=len[len.length-1],t0=performance.now();
+  const frame=now=>{
+    const t=Math.min(1,(now-t0)/1400),u=t<.5?2*t*t:1-2*(1-t)*(1-t);
+    if(t>=1){done();return;}
+    let k=1;while(k<len.length-1&&len[k]<u*total)k++;
+    const f=len[k]===len[k-1]?1:(u*total-len[k-1])/(len[k]-len[k-1]);
+    pos=path[k].map((p,i)=>[path[k-1][i][0]+(p[0]-path[k-1][i][0])*f,path[k-1][i][1]+(p[1]-path[k-1][i][1])*f]);
+    view={cx:from.cx+(to.cx-from.cx)*u,cy:from.cy+(to.cy-from.cy)*u,s:from.s+(to.s-from.s)*u};
+    geometry();
+    layoutAnim=requestAnimationFrame(frame);
+  };
+  layoutAnim=requestAnimationFrame(frame);
+}
+function relay(){
+  const path=simulate(pos,corrAt(S.idx,'MEAN'));
+  S.relaid=S.idx;S.baseAtRelay=S.base;layoutNote();
+  S.target=path[path.length-1];
+  moveTo(path,S.target);
+}
+function restore(){
+  S.relaid=null;S.target=basePos;layoutNote();
+  moveTo([pos.map(p=>p.slice()),basePos],basePos);
+}
+function setIdx(i){
+  i=Math.max(WIN-1,Math.min(RET.length-1,Math.round(i)));
+  S.idx=i;update();
+}
+function setPlaying(mode){
+  S.playing=mode;
+  $('play').setAttribute('aria-label',mode?'止める':'再生');
+  $('playicon').setAttribute('d',mode?'M5 3h4v14H5zM11 3h4v14h-4z':'M5 3l12 7-12 7z');
+  $('readout').setAttribute('aria-live',mode?'off':'polite');
+}
+function stop(){
+  clearTimeout(playTimer);cancelAnimationFrame(playAnim);
+  setPlaying(false);
+}
+/* the opening scene: 2006-06 to 2008-12, the example in the text; it waits until the figure is on screen */
+function intro(){
+  const a=indexOfDate('2006-06-30'),b=indexOfDate('2008-12-19');
+  setIdx(a);setPlaying('intro');
+  const seen=new IntersectionObserver(es=>{
+    if(!es.some(e=>e.isIntersecting))return;
+    seen.disconnect();
+    if(S.playing==='intro')playTimer=setTimeout(()=>run(b,(b-a)/8000),900);
+  },{threshold:.7});
+  seen.observe(net);
+}
+/* the play button: from the present date to the end, one year in about two seconds */
+function play(){
+  stop();
+  if(S.autoPin){S.pin=null;S.autoPin=false;}
+  const last=RET.length-1;
+  setIdx(S.idx>=last?WIN-1:S.idx);
+  setPlaying('free');
+  run(last,256/2000);
+}
+function run(end,perMs,done){
+  let x=S.idx,prev=null;
+  const frame=now=>{
+    /* a hidden tab pauses the run instead of making it jump */
+    if(prev!==null)x=Math.min(end,x+Math.min(100,now-prev)*perMs);
+    prev=now;
+    const i=Math.round(x);
+    if(i!==S.idx)setIdx(i);
+    if(x<end)playAnim=requestAnimationFrame(frame);
+    else{stop();if(done)done();}
+  };
+  playAnim=requestAnimationFrame(frame);
+}
+function wire(){
+  /* the opening scene stops at any interaction (a touch that only scrolls does not);
+     the user's own run stops only when the date or the layout is taken over */
+  const interrupt=e=>{
+    const t=e.target;
+    if(!S.playing||!t.closest||t.closest('#play'))return;
+    if(S.playing==='free'){
+      if(!t.closest('#seek,.presets,#relay,#restore')||(e.type==='keydown'&&e.key==='Tab'))return;
+    }else if(e.type==='pointerdown'&&e.pointerType!=='mouse'&&!t.closest('button,input,label,.edge,.node,.cell'))return;
+    stop();
+  };
+  for(const t of ['pointerdown','click','keydown','input'])document.addEventListener(t,interrupt,true);
+  $('play').addEventListener('click',()=>{if(S.playing)stop();else play();});
+  document.querySelectorAll('input[name=base]').forEach(r=>r.addEventListener('change',()=>{
+    S.base=r.value;S.pin=null;
+    update();relabel();drawTl();
+  }));
+  document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{S.pin=b.dataset.pair||null;S.autoPin=!!S.pin;setIdx(presetIndex(b));}));
+  /* the question at the foot of the page: show that day in the figure, seen from the average */
+  document.querySelectorAll('[data-jump]').forEach(b=>b.addEventListener('click',()=>{
+    stop();
+    const avg=document.querySelector('input[name=base][value=MEAN]');
+    if(!avg.checked)avg.click();
+    S.sel=null;S.pin='5-7';S.autoPin=true;
+    setIdx(indexOfDate(b.dataset.jump));relabel();
+    document.querySelector('.controls').scrollIntoView({behavior:reduced.matches?'auto':'smooth',block:'start'});
+  }));
+  let queued=0,next=0;
+  seek.addEventListener('input',()=>{
+    next=+seek.value;
+    if(!queued)queued=requestAnimationFrame(()=>{queued=0;setIdx(next);});
+  });
+  seek.addEventListener('keydown',e=>{
+    const d={ArrowLeft:-5,ArrowDown:-5,ArrowRight:5,ArrowUp:5,PageDown:-60,PageUp:60}[e.key];
+    if(d){e.preventDefault();setIdx(S.idx+d);}
+  });
+  $('relay').addEventListener('click',relay);
+  $('restore').addEventListener('click',restore);
+  $('clear').addEventListener('click',clearAll);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')clearAll();});
+  addEventListener('scroll',pinTime,{passive:true});
+  let lastW=innerWidth,lastH=innerHeight,timer=0;
+  addEventListener('resize',()=>{
+    pinTime();
+    clearTimeout(timer);
+    timer=setTimeout(()=>{
+      /* ignore the small height changes of a phone's address bar */
+      if(innerWidth===lastW&&Math.abs(innerHeight-lastH)<140)return;
+      lastW=innerWidth;lastH=innerHeight;resize();
+    },100);
+  });
+}
+function resize(){
+  const main=$('main'),mw=main.clientWidth;
+  cellSize=narrow()?Math.min(48,Math.floor((mw-20)/N))
+    :Math.max(40,Math.min(46,Math.floor((mw*0.42-24)/N),Math.floor((innerHeight-650)/N)));
+  main.style.setProperty('--mx',(cellSize*N+24)+'px');
+  sizeMx();
+  W=net.parentNode.clientWidth;
+  H=narrow()?Math.round(Math.max(320,Math.min(480,W*0.91))):Math.max(390,Math.min(560,innerHeight-650));
+  set(net,{width:W,height:H,viewBox:'0 0 '+W+' '+H});
+  cancelAnimationFrame(layoutAnim);layoutAnim=0;
+  pos=S.target.map(p=>p.slice());view=targetView(S.target);
+  geometry();relabel();update();drawTl();pinTime();
+}
+/* keep the time controls at the bottom of the screen, but only when they would not hide the network */
+function pinTime(){
+  const t=document.querySelector('.time'),r=net.getBoundingClientRect();
+  const on=innerHeight>=560&&(r.bottom<=innerHeight-t.offsetHeight||r.top<=8);
+  t.classList.toggle('pin',on);
+  $('netdate').classList.toggle('off',on);
+}
+function init(){
+  basePos=initialLayout();pos=basePos.map(p=>p.slice());S.target=basePos;
+  buildNet();buildMx();buildTl();wire();
+  const sc=$('scale');
+  sc.append('マス目の色');
+  for(const [r,t] of [[-1,'−1 反対'],[-.5,'−0.5'],[0,'0'],[.5,'+0.5'],[1,'+1 一緒']]){
+    const s=document.createElement('span'),i=document.createElement('i');
+    i.style.background='color-mix(in srgb, var('+(r<0?'--red':'--blue')+') '+Math.abs(r)*100+'%, var(--mid))';
+    s.append(i,t);sc.append(s);
+  }
+  seek.min=WIN-1;seek.max=RET.length-1;
+  S.idx=indexOfDate(reduced.matches?'2008-12-19':'2006-06-30');
+  C=corrAt(S.idx,S.base);
+  $('status').hidden=true;$('app').hidden=false;
+  layoutNote();resize();
+  if(document.fonts)document.fonts.ready.then(relabel);
+  if(!reduced.matches)intro();
+}
+
+window.__fx={
+  corr(endDate,base='MEAN'){
+    const i=indexOfDate(endDate),M=corrAt(i,base),o={start:DATES[i-WIN+1],end:DATES[i]};
+    for(const [a,b] of PAIRS)o[CUR[a]+'_'+CUR[b]]=o[CUR[b]+'_'+CUR[a]]=M[a][b];
+    return o;
+  },
+  counts(endDate,base='MEAN'){return countOf(corrAt(indexOfDate(endDate),base));},
+  state(){
+    const act=activePair();
+    return {
+      ready:!!view,index:S.idx,endDate:DATES[S.idx],base:S.base,playing:S.playing,
+      selected:S.sel===null?null:CUR[S.sel],
+      pair:act?act.split('-').map(i=>CUR[i]):null,
+      relaid:S.relaid===null?null:DATES[S.relaid],animating:!!layoutAnim,
+      positions:pos?Object.fromEntries(CUR.map((c,i)=>[c,pos[i].slice()])):null,
+      screen:view?Object.fromEntries(screenPts().map((p,i)=>[CUR[i],p])):null
+    };
+  },
+  series(base='MEAN'){const s=series(base);return {dates:DATES,pos:Array.from(s.pos),neg:Array.from(s.neg)};}
+};
+
+fetch('./fx.csv')
+  .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
+  .then(t=>{parse(t);init();})
+  .catch(err=>{
+    $('app').hidden=true;
+    const s=$('status');s.hidden=false;s.setAttribute('role','alert');
+    s.textContent='データ（fx.csv）を読み込めませんでした。時間をおいて再読み込みしてください。（'+err.message+'）';
+  });
+}
+</script>
+</body>
+</html>
