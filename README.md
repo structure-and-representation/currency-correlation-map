@@ -2,7 +2,7 @@
 
 円やドルなど10通貨の値動きが、どの通貨と一緒に動き、どの通貨と反対に動くかを線で示す、インタラクティブな図です。同じ日の同じ値動きが、基準を変えると違って見えることを確かめられます。
 
-公開ページ: https://structure-and-representation.github.io/currency-correlation-map/
+公開ページ: https://currency-correlation-map.structure-and-representation.com/
 
 ## 読み方
 
