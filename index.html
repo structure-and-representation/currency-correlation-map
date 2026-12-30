@@ -283,7 +283,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 
 let DATES=[],RET=[];
 const S={idx:0,base:'MEAN',sel:null,hover:null,focus:null,pin:null,playing:false,relaid:null};
-let basePos,pos,view=null,C,layoutAnim=0,playAnim=0,playTimer=0;
+let basePos,pos,view=null,C,layoutAnim=0,playAnim=0;
 
 /* ---------- data and maths ---------- */
 function parse(text){
@@ -733,19 +733,8 @@ function setPlaying(mode){
   $('readout').setAttribute('aria-live',mode?'off':'polite');
 }
 function stop(){
-  clearTimeout(playTimer);cancelAnimationFrame(playAnim);
+  cancelAnimationFrame(playAnim);
   setPlaying(false);
-}
-/* the opening scene: 2006-06 to 2008-12, the example in the text; it waits until the figure is on screen */
-function intro(){
-  const a=indexOfDate('2006-06-30'),b=indexOfDate('2008-12-19');
-  setIdx(a);setPlaying('intro');
-  const seen=new IntersectionObserver(es=>{
-    if(!es.some(e=>e.isIntersecting))return;
-    seen.disconnect();
-    if(S.playing==='intro')playTimer=setTimeout(()=>run(b,(b-a)/8000),900);
-  },{threshold:.7});
-  seen.observe(net);
 }
 /* the play button: from the present date to the end, one year in about two seconds */
 function play(){
@@ -753,7 +742,7 @@ function play(){
   if(S.autoPin){S.pin=null;S.autoPin=false;}
   const last=RET.length-1;
   setIdx(S.idx>=last?WIN-1:S.idx);
-  setPlaying('free');
+  setPlaying(true);
   run(last,256/2000);
 }
 function run(end,perMs,done){
@@ -770,14 +759,10 @@ function run(end,perMs,done){
   playAnim=requestAnimationFrame(frame);
 }
 function wire(){
-  /* the opening scene stops at any interaction (a touch that only scrolls does not);
-     the user's own run stops only when the date or the layout is taken over */
+  /* a run stops when the date or the layout is taken over */
   const interrupt=e=>{
     const t=e.target;
-    if(!S.playing||!t.closest||t.closest('#play'))return;
-    if(S.playing==='free'){
-      if(!t.closest('#seek,.presets,#relay,#restore')||(e.type==='keydown'&&e.key==='Tab'))return;
-    }else if(e.type==='pointerdown'&&e.pointerType!=='mouse'&&!t.closest('button,input,label,.edge,.node,.cell'))return;
+    if(!S.playing||!t.closest||!t.closest('#seek,.presets,#relay,#restore')||(e.type==='keydown'&&e.key==='Tab'))return;
     stop();
   };
   for(const t of ['pointerdown','click','keydown','input'])document.addEventListener(t,interrupt,true);
@@ -852,12 +837,12 @@ function init(){
     s.append(i,t);sc.append(s);
   }
   seek.min=WIN-1;seek.max=RET.length-1;
-  S.idx=indexOfDate(reduced.matches?'2008-12-19':'2006-06-30');
+  S.idx=indexOfDate('2008-12-19');
   C=corrAt(S.idx,S.base);
   $('status').hidden=true;$('app').hidden=false;
   layoutNote();resize();
   if(document.fonts)document.fonts.ready.then(relabel);
-  if(!reduced.matches)intro();
+  
 }
 
 window.__fx={
